@@ -1,0 +1,99 @@
+# .gitignore
+
+# ========================================
+# SECRETS - NEVER COMMIT
+# ========================================
+.env
+
+# ========================================
+# PYTHON
+# ========================================
+# Virtual environments
+venv/
+env/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# ========================================
+# DATA FILES (May contain user data)
+# ========================================
+data/users/*.json
+data/knowledge/*.faiss
+data/knowledge/*.pkl
+*.db
+*.sqlite
+
+# ========================================
+# LOGS
+# ========================================
+*.log
+logs/
+pip-log.txt
+
+# ========================================
+# IDE / EDITORS
+# ========================================
+# VS Code
+.vscode/
+
+# PyCharm
+.idea/
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# ========================================
+# OPERATING SYSTEM
+# ========================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+
+# ========================================
+# PROJECT SPECIFIC
+# ========================================
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Backup files
+*.bak
+*.backup
