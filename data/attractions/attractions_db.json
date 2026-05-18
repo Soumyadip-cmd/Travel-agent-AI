@@ -1,0 +1,113 @@
+{
+  "tokyo": [
+    {
+      "name": "Senso-ji Temple",
+      "type": "Religious Site",
+      "description": "Tokyo's oldest temple in Asakusa, famous for its giant red lantern and traditional atmosphere",
+      "estimated_time": "1-2 hours",
+      "best_time": "Early morning to avoid crowds"
+    },
+    {
+      "name": "Shibuya Crossing",
+      "type": "Landmark",
+      "description": "World's busiest pedestrian crossing, iconic Tokyo experience",
+      "estimated_time": "30 minutes",
+      "best_time": "Evening when it's most crowded"
+    },
+    {
+      "name": "Meiji Shrine",
+      "type": "Religious Site",
+      "description": "Peaceful Shinto shrine surrounded by forest in the heart of Tokyo",
+      "estimated_time": "1 hour",
+      "best_time": "Morning for tranquility"
+    },
+    {
+      "name": "teamLab Borderless",
+      "type": "Museum",
+      "description": "Immersive digital art museum with stunning interactive installations",
+      "estimated_time": "2-3 hours",
+      "best_time": "Weekday afternoons"
+    },
+    {
+      "name": "Tsukiji Outer Market",
+      "type": "Market",
+      "description": "Famous food market with fresh seafood and street food",
+      "estimated_time": "1-2 hours",
+      "best_time": "Morning (7-10 AM)"
+    }
+  ],
+  "paris": [
+    {
+      "name": "Eiffel Tower",
+      "type": "Landmark",
+      "description": "Iconic iron tower offering stunning views of Paris",
+      "estimated_time": "2-3 hours",
+      "best_time": "Sunset for best views"
+    },
+    {
+      "name": "Louvre Museum",
+      "type": "Museum",
+      "description": "World's largest art museum, home to the Mona Lisa",
+      "estimated_time": "3-4 hours minimum",
+      "best_time": "Wednesday or Friday evening"
+    },
+    {
+      "name": "Notre-Dame Cathedral",
+      "type": "Religious Site",
+      "description": "Gothic masterpiece (currently under restoration, exterior viewing)",
+      "estimated_time": "30-60 minutes",
+      "best_time": "Morning or late afternoon"
+    },
+    {
+      "name": "Montmartre & Sacré-Cœur",
+      "type": "Neighborhood",
+      "description": "Artistic hilltop neighborhood with beautiful basilica",
+      "estimated_time": "2-3 hours",
+      "best_time": "Morning to explore before crowds"
+    },
+    {
+      "name": "Champs-Élysées",
+      "type": "Shopping",
+      "description": "Famous avenue with shops, cafés, and Arc de Triomphe",
+      "estimated_time": "1-2 hours",
+      "best_time": "Afternoon for shopping"
+    }
+  ],
+  "singapore": [
+    {
+      "name": "Gardens by the Bay",
+      "type": "Garden",
+      "description": "Futuristic gardens with iconic Supertree Grove and Cloud Forest",
+      "estimated_time": "2-3 hours",
+      "best_time": "Evening for light show (7:45 PM & 8:45 PM)"
+    },
+    {
+      "name": "Marina Bay Sands",
+      "type": "Landmark",
+      "description": "Iconic hotel and entertainment complex with SkyPark observation deck",
+      "estimated_time": "1-2 hours",
+      "best_time": "Sunset for best views"
+    },
+    {
+      "name": "Chinatown",
+      "type": "Neighborhood",
+      "description": "Historic district with temples, street food, and traditional shops",
+      "estimated_time": "2-3 hours",
+      "best_time": "Late afternoon and evening"
+    },
+    {
+      "name": "Universal Studios Singapore",
+      "type": "Theme Park",
+      "description": "Southeast Asia's first Universal Studios theme park",
+      "estimated_time": "Full day",
+      "best_time": "Weekdays to avoid crowds"
+    },
+    {
+      "name": "Singapore Zoo",
+      "type": "Zoo",
+      "description": "Award-winning open-concept zoo with breakfast with orangutans",
+      "estimated_time": "4-5 hours",
+      "best_time": "Morning when animals are most active"
+    }
+  ]
+}

@@ -9,9 +9,10 @@ class Settings:
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY", "")
     SERPER_API_KEY = os.getenv("SERPER_API_KEY", "")
+    PINECONE_API_KEY = os.getenv("PINECONE_API_KEY", "")
     
     # LLM Config
-    LLM_MODEL = "gpt-3.5-turbo"
+    LLM_MODEL = "gpt-5.4-mini"
     LLM_TEMPERATURE = 0.7
     MAX_TOKENS = 2000
     
@@ -36,6 +37,9 @@ class Settings:
         
         if not self.SERPER_API_KEY:
             errors.append("SERPER_API_KEY is missing")
+
+        if not self.PINECONE_API_KEY or not self.PINECONE_API_KEY.startswith("pcsk"):
+            errors.append("PINECONE_API_KEY is missing or invalid")
         
         if errors:
             raise ValueError(f"Configuration errors:\n" + "\n".join(f"  - {e}" for e in errors))

@@ -28,9 +28,7 @@ Current date: You can assume queries are for upcoming travel.
 TOOL_DESCRIPTIONS = {
     "weather": "Get current weather and forecast for a city. Useful for planning outdoor activities and what to pack. Input should be a city name.",
     
-    "web_search": "Search the web for current information about travel, attractions, restaurants, events, or any other travel-related queries. Input should be a specific search query.",
-    
-    "get_hotels": "Get hotel recommendations for a city. Returns a list of hotels with ratings and descriptions. Input should be a city name.",
-    
+    "web_search": "Search the web for current information about travel, hotels, attractions, restaurants, events, or any other travel-related queries. Input should be a specific search query.",
+        
     "get_attractions": "Get popular tourist attractions for a city from the database. Returns top attractions with descriptions. Input should be a city name."
 }
