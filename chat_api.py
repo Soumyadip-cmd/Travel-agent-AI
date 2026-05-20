@@ -4,6 +4,7 @@ FastAPI REST API for the Travel Planning AI Agent.
 
 import uuid
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from typing import Optional
 
@@ -57,6 +58,10 @@ class HistoryResponse(BaseModel):
 # ------------------------------------------------------------------ #
 #  Endpoints                                                           #
 # ------------------------------------------------------------------ #
+
+@app.get("/")
+def root():
+    return RedirectResponse(url="/docs")
 
 @app.get("/health")
 def health():
