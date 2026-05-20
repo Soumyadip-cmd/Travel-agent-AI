@@ -162,7 +162,7 @@ class MultiHopRAGEngine:
         for fq in followups:
             print(f"  [RAG] Hop 2: '{fq}'")
             chunks = self._retrieve(fq, city=city, k=3)
-            log(f"RAG | hop 2 '{fq}' → {len(chunks)} chunks")
+            log(f"RAG | hop 2 '{fq}' -> {len(chunks)} chunks")
             hop2_chunks.extend(self._retrieve(fq, city=city, k=3))
 
         # ----- Merge, deduplicate, rank by score ----------------------- #

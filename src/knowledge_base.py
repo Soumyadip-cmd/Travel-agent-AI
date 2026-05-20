@@ -9,6 +9,7 @@ import hashlib
 from typing import List, Optional
 import wikipedia
 import requests
+import random
 
 from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -29,6 +30,9 @@ WIKI_TOPICS = [
     "{city} cuisine",
     "{city} transport",
 ]
+
+REQUEST_DELAY = 8.0      # seconds between requests
+MAX_RETRIES   = 3        # retry failed requests
 
 
 class KnowledgeBaseBuilder:
@@ -106,6 +110,25 @@ class KnowledgeBaseBuilder:
             return indexed
         except Exception:
             return False
+        
+    def _fetch_with_retry(self, fetch_fn, *args, **kwargs):
+        """
+        Retry a fetch function up to MAX_RETRIES times with
+        exponential backoff. Handles empty response errors.
+        """
+        for attempt in range(MAX_RETRIES):
+            try:
+                result = fetch_fn(*args, **kwargs)
+                return result
+            except Exception as e:
+                error_str = str(e)
+                if "Expecting value" in error_str or "line 1 column 1" in error_str:
+                    wait = REQUEST_DELAY * (2 ** attempt) + random.uniform(0.5, 1.5)
+                    print(f"    ⏳ Rate limited — waiting {wait:.1f}s before retry {attempt+1}/{MAX_RETRIES}")
+                    time.sleep(wait)
+                else:
+                    raise   # non-rate-limit error, don't retry
+        raise Exception(f"Failed after {MAX_RETRIES} retries")
 
     # ------------------------------------------------------------------ #
     #  Source 1: Wikipedia                                                  #
@@ -117,7 +140,7 @@ class KnowledgeBaseBuilder:
         for template in WIKI_TOPICS:
             topic = template.format(city=city)
             try:
-                page = wikipedia.page(topic, auto_suggest=True)
+                page = self._fetch_with_retry(wikipedia.page, topic, auto_suggest=False)
                 n = self._chunk_and_upsert(page.content, {
                     "source": "wikipedia",
                     "city": city.lower(),
@@ -131,7 +154,7 @@ class KnowledgeBaseBuilder:
 
             except wikipedia.exceptions.DisambiguationError as e:
                 try:
-                    page = wikipedia.page(e.options[0])
+                    page = self._fetch_with_retry(wikipedia.page, e.options[0])
                     n = self._chunk_and_upsert(page.content, {
                         "source": "wikipedia",
                         "city": city.lower(),
@@ -145,8 +168,12 @@ class KnowledgeBaseBuilder:
 
             except wikipedia.exceptions.PageError:
                 print(f"    ✗ Wikipedia: {topic} — not found")
+            except wikipedia.exceptions.HTTPTimeoutError:
+                print(f"    ✗ Wikipedia: {topic} — timed out")
             except Exception as e:
                 print(f"    ✗ Wikipedia: {topic} — {e}")
+
+            time.sleep(REQUEST_DELAY)
 
         return total
 
@@ -166,39 +193,63 @@ class KnowledgeBaseBuilder:
             "action": "query",
             "titles": city,
             "prop": "extracts",
-            "explaintext": True,       # plain text, no HTML
+            "explaintext": True,
             "exsectionformat": "plain",
             "format": "json",
         }
-        try:
-            response = requests.get(url, params=params, timeout=10)
-            data = response.json()
-            pages = data.get("query", {}).get("pages", {})
+        headers = {
+            "User-Agent": "TravelPlannerBot/1.0 (educational project; contact@example.com)",
+            "Accept": "application/json",
+        }
 
-            for page_id, page in pages.items():
-                if page_id == "-1":     # page not found
-                    print(f"    ✗ Wikivoyage: {city} — not found")
-                    return 0
+        for attempt in range(MAX_RETRIES):
+            try:
+                time.sleep(REQUEST_DELAY)   # wait before every request
+                response = requests.get(url, params=params, headers=headers, timeout=10)
 
-                text = page.get("extract", "")
-                if not text:
-                    print(f"    ✗ Wikivoyage: {city} — empty content")
-                    return 0
+                # Empty body means rate limited — retry with backoff
+                if not response.text or not response.text.strip():
+                    wait = REQUEST_DELAY * (2 ** attempt) + random.uniform(0.5, 1.5)
+                    print(f"    ⏳ Wikivoyage rate limited — waiting {wait:.1f}s")
+                    time.sleep(wait)
+                    continue
 
-                n = self._chunk_and_upsert(text, {
-                    "source": "wikivoyage",
-                    "city": city.lower(),
-                    "topic": f"{city} travel guide",
-                    "url": f"https://en.wikivoyage.org/wiki/{city.replace(' ', '_')}",
-                    "type": "knowledge",
-                })
-                print(f"    ✓ Wikivoyage: {city} ({n} chunks)")
-                return n
+                data = response.json()
+                pages = data.get("query", {}).get("pages", {})
 
-        except requests.exceptions.Timeout:
-            print(f"    ✗ Wikivoyage: {city} — timeout")
-        except Exception as e:
-            print(f"    ✗ Wikivoyage: {city} — {e}")
+                for page_id, page in pages.items():
+                    if page_id == "-1":
+                        print(f"    ✗ Wikivoyage: {city} — not found")
+                        return 0
+
+                    text = page.get("extract", "")
+                    if not text:
+                        print(f"    ✗ Wikivoyage: {city} — empty content")
+                        return 0
+
+                    n = self._chunk_and_upsert(text, {
+                        "source": "wikivoyage",
+                        "city": city.lower(),
+                        "topic": f"{city} travel guide",
+                        "url": f"https://en.wikivoyage.org/wiki/{city.replace(' ', '_')}",
+                        "type": "knowledge",
+                    })
+                    print(f"    ✓ Wikivoyage: {city} ({n} chunks)")
+                    return n
+
+            except requests.exceptions.Timeout:
+                print(f"    ✗ Wikivoyage: {city} — timeout")
+                return 0
+            except ValueError:
+                # response.json() failed — empty response, retry
+                wait = REQUEST_DELAY * (2 ** attempt) + random.uniform(0.5, 1.5)
+                print(f"    ⏳ Wikivoyage empty response — waiting {wait:.1f}s")
+                time.sleep(wait)
+            except Exception as e:
+                print(f"    ✗ Wikivoyage: {city} — {e}")
+                return 0
+
+        print(f"    ✗ Wikivoyage: {city} — failed after {MAX_RETRIES} retries")
         return 0
 
     # ------------------------------------------------------------------ #
