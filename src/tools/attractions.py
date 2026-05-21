@@ -21,7 +21,6 @@ class AttractionsTool(BaseTool):
                 with open(self.db_path, 'r', encoding='utf-8') as f:
                     return json.load(f)
             else:
-                # Return default database
                 return self._get_default_database()
         except Exception as e:
             print(f"Warning: Could not load attractions database: {e}")

@@ -75,7 +75,6 @@ class WeatherTool(BaseTool):
             
             data = response.json()
             
-            # Build response
             location_str = f"{location['name']}, {location['country']}"
             result = f"Weather forecast for {location_str}:\n\n"
             
@@ -89,7 +88,7 @@ class WeatherTool(BaseTool):
             result += "Upcoming weather:\n"
             
             days = {}
-            for item in data['list'][:32]:  # ~4 days of data
+            for item in data['list'][:32]:
                 date = item['dt_txt'].split()[0]
                 if date not in days:
                     days[date] = {

@@ -1,9 +1,3 @@
-"""
-Multi-hop RAG engine — queries pre-indexed Pinecone KB (Wikipedia + Wikivoyage).
-Hop 1: broad retrieval on the original sub-task query.
-Hop 2: targeted retrieval on LLM-generated follow-up queries from hop 1 results.
-"""
-
 from typing import List
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -21,7 +15,6 @@ class MultiHopRAGEngine:
             model="text-embedding-3-small",
             openai_api_key=settings.OPENAI_API_KEY,
         )
-        # Deterministic LLM for follow-up query generation
         self.llm = ChatOpenAI(
             model=settings.LLM_MODEL,
             temperature=0,
@@ -30,12 +23,7 @@ class MultiHopRAGEngine:
         pc = Pinecone(api_key=settings.PINECONE_API_KEY)
         self.index = pc.Index("travel-knowledge-base")
 
-        # Shared builder — used only for on-demand indexing of unknown cities
         self.kb_builder = KnowledgeBaseBuilder()
-
-    # ------------------------------------------------------------------ #
-    #  Internal helpers                                                     #
-    # ------------------------------------------------------------------ #
 
     def _retrieve(self, query: str, city: str = None, k: int = 4) -> List[dict]:
         """
@@ -117,9 +105,6 @@ class MultiHopRAGEngine:
             sections.append(f"Source {i} {label}:\n{chunk['text']}")
         return "\n\n---\n\n".join(sections)
 
-    # ------------------------------------------------------------------ #
-    #  Public method                                                        #
-    # ------------------------------------------------------------------ #
 
     def multi_hop_retrieve(self, query: str, city: str = None) -> str:
         """
@@ -135,12 +120,10 @@ class MultiHopRAGEngine:
         """
 
         log(f"RAG | query='{query}' | city='{city}'")
-        # On-demand indexing: if city not in KB yet, index it now
         if city and not self.kb_builder.is_city_indexed(city):
             print(f"  [RAG] KB miss for '{city}' — indexing on demand...")
             self.kb_builder.index_city_on_demand(city)
 
-        # ----- Hop 1: broad retrieval ---------------------------------- #
         print(f"  [RAG] Hop 1: '{query}'")
         hop1_chunks = self._retrieve(query, city=city, k=4)
 
@@ -152,12 +135,10 @@ class MultiHopRAGEngine:
         log(f"RAG | hop 1 returned {len(hop1_chunks)} chunks")
         hop1_text = "\n\n".join(c["text"] for c in hop1_chunks)
 
-        # ----- Generate follow-up queries ------------------------------ #
         followups = self._generate_followup_queries(query, hop1_text)
         print(f"  [RAG] Follow-ups: {followups}")
         log(f"RAG | hop 2 follow-ups: {followups}")
 
-        # ----- Hop 2: targeted retrieval ------------------------------- #
         hop2_chunks = []
         for fq in followups:
             print(f"  [RAG] Hop 2: '{fq}'")
@@ -165,7 +146,6 @@ class MultiHopRAGEngine:
             log(f"RAG | hop 2 '{fq}' -> {len(chunks)} chunks")
             hop2_chunks.extend(self._retrieve(fq, city=city, k=3))
 
-        # ----- Merge, deduplicate, rank by score ----------------------- #
         all_chunks = self._deduplicate(hop1_chunks + hop2_chunks)
         all_chunks.sort(key=lambda c: c["score"], reverse=True)
         top_chunks = all_chunks[:8]

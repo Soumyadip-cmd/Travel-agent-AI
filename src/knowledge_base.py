@@ -61,12 +61,8 @@ class KnowledgeBaseBuilder:
             )
         self.index = pc.Index(self.index_name)
 
-        # Track which cities are indexed to avoid redundant work
         self._indexed_cities: set = set()
 
-    # ------------------------------------------------------------------ #
-    #  Shared helpers                                                       #
-    # ------------------------------------------------------------------ #
 
     def _chunk_and_upsert(self, text: str, metadata: dict):
         """Split text into chunks, embed, and upsert into Pinecone."""
@@ -130,9 +126,6 @@ class KnowledgeBaseBuilder:
                     raise   # non-rate-limit error, don't retry
         raise Exception(f"Failed after {MAX_RETRIES} retries")
 
-    # ------------------------------------------------------------------ #
-    #  Source 1: Wikipedia                                                  #
-    # ------------------------------------------------------------------ #
 
     def index_wikipedia(self, city: str) -> int:
         """Fetch Wikipedia articles for a city and index them."""
@@ -177,9 +170,6 @@ class KnowledgeBaseBuilder:
 
         return total
 
-    # ------------------------------------------------------------------ #
-    #  Source 2: Wikivoyage                                                 #
-    # ------------------------------------------------------------------ #
 
     def index_wikivoyage(self, city: str) -> int:
         """
@@ -204,10 +194,9 @@ class KnowledgeBaseBuilder:
 
         for attempt in range(MAX_RETRIES):
             try:
-                time.sleep(REQUEST_DELAY)   # wait before every request
+                time.sleep(REQUEST_DELAY)
                 response = requests.get(url, params=params, headers=headers, timeout=10)
 
-                # Empty body means rate limited — retry with backoff
                 if not response.text or not response.text.strip():
                     wait = REQUEST_DELAY * (2 ** attempt) + random.uniform(0.5, 1.5)
                     print(f"    ⏳ Wikivoyage rate limited — waiting {wait:.1f}s")
@@ -241,7 +230,6 @@ class KnowledgeBaseBuilder:
                 print(f"    ✗ Wikivoyage: {city} — timeout")
                 return 0
             except ValueError:
-                # response.json() failed — empty response, retry
                 wait = REQUEST_DELAY * (2 ** attempt) + random.uniform(0.5, 1.5)
                 print(f"    ⏳ Wikivoyage empty response — waiting {wait:.1f}s")
                 time.sleep(wait)
@@ -252,9 +240,6 @@ class KnowledgeBaseBuilder:
         print(f"    ✗ Wikivoyage: {city} — failed after {MAX_RETRIES} retries")
         return 0
 
-    # ------------------------------------------------------------------ #
-    #  On-demand indexing (called at query time for unknown cities)         #
-    # ------------------------------------------------------------------ #
 
     def index_city_on_demand(self, city: str):
         """
@@ -263,7 +248,7 @@ class KnowledgeBaseBuilder:
         Runs all three sources and marks the city as indexed.
         """
         if self.is_city_indexed(city):
-            return  # already done, nothing to do
+            return
 
         print(f"\n  On-demand indexing: {city}")
         self.index_wikipedia(city)
@@ -271,9 +256,6 @@ class KnowledgeBaseBuilder:
         self._indexed_cities.add(city.lower())
         print(f"  On-demand indexing complete for {city}")
 
-    # ------------------------------------------------------------------ #
-    #  Batch build (run once)                                              #
-    # ------------------------------------------------------------------ #
 
     def build(self, cities: List[str] = None):
         cities = cities or CITIES

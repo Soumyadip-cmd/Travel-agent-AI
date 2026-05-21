@@ -1,7 +1,3 @@
-"""
-FastAPI REST API for the Travel Planning AI Agent.
-"""
-
 import uuid
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
@@ -11,7 +7,6 @@ from typing import Optional
 from agent_v1 import TravelAgent
 from src.logger import init_log, log
 
-# Initialise log once at startup
 init_log()
 
 app = FastAPI(
@@ -20,9 +15,6 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# ------------------------------------------------------------------ #
-#  Agent registry                                                      #
-# ------------------------------------------------------------------ #
 
 agents: dict[str, TravelAgent] = {}
 
@@ -34,9 +26,6 @@ def get_agent(session_id: str) -> TravelAgent:
     return agents[session_id]
 
 
-# ------------------------------------------------------------------ #
-#  Request / response models                                           #
-# ------------------------------------------------------------------ #
 
 class ChatRequest(BaseModel):
     message: str
@@ -55,9 +44,6 @@ class HistoryResponse(BaseModel):
     messages: list[HistoryMessage]
 
 
-# ------------------------------------------------------------------ #
-#  Endpoints                                                           #
-# ------------------------------------------------------------------ #
 
 @app.get("/")
 def root():

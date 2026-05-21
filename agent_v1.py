@@ -1,17 +1,10 @@
-"""
-Task 2: Intelligent Travel Planning AI Agent
-Architecture: Plan-and-Execute + ReAct executor + Pinecone long-term memory
-Short-term memory: LangGraph MemorySaver (checkpointer) ✅
-"""
-
-import os
 import uuid
-from typing import Annotated, Literal, TypedDict, List, Optional
+from typing import Annotated, Literal, TypedDict
 from datetime import datetime
 
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_core.tools import tool
-from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, BaseMessage
+from langchain_core.messages import HumanMessage, SystemMessage, BaseMessage
 from langchain_core.prompts import ChatPromptTemplate
 from pinecone import Pinecone, ServerlessSpec
 
@@ -20,13 +13,11 @@ from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 from langgraph.checkpoint.memory import MemorySaver
 
-from config import settings, SYSTEM_PROMPT
+from config import settings, SYSTEM_PROMPT, PLANNER_PROMPT, EXECUTOR_KB_PROMPT, EXECUTOR_NO_KB_PROMPT, SYNTHESISER_PROMPT
 from src.tools import WeatherTool, WebSearchTool, AttractionsTool
 from src.rag_engine import MultiHopRAGEngine
 from src.logger import init_log, log
 
-
-# ==================== STATE ====================
 
 class AgentState(TypedDict):
     """
@@ -43,8 +34,6 @@ class AgentState(TypedDict):
     results:     list[str]
     city:        str
 
-
-# ==================== TRAVEL AGENT ====================
 
 class TravelAgent:
 
@@ -68,9 +57,6 @@ class TravelAgent:
         self.tools = self._create_tools()
         self.llm_with_tools = self.llm.bind_tools(self.tools)
 
-        # ✅ MemorySaver is the right choice for short-term memory.
-        #    It persists the full message history per thread_id across
-        #    .invoke() calls so you never need to manage history yourself.
         self.checkpointer = MemorySaver()
         self.agent = self._build_graph()
         self.rag = MultiHopRAGEngine()
@@ -78,9 +64,6 @@ class TravelAgent:
 
         print(f"✅ TravelAgent ready  user={self.user_id}  model={settings.LLM_MODEL}")
 
-    # ------------------------------------------------------------------ #
-    #  Pinecone (long-term memory)                                         #
-    # ------------------------------------------------------------------ #
 
     def _init_pinecone(self):
         self.pc = Pinecone(api_key=settings.PINECONE_API_KEY)
@@ -144,9 +127,6 @@ class TravelAgent:
         ])
         return response.content.strip().lower()
 
-    # ------------------------------------------------------------------ #
-    #  Tools                                                               #
-    # ------------------------------------------------------------------ #
 
     def _create_tools(self):
         weather_t     = WeatherTool()
@@ -194,16 +174,12 @@ class TravelAgent:
 
         return [get_weather, web_search, get_attractions, retrieve_memory, save_preference]
 
-    # ------------------------------------------------------------------ #
-    #  Graph nodes                                                         #
-    # ------------------------------------------------------------------ #
 
     def _node_planner(self, state: AgentState) -> dict:
         """
         Planner node — inspects the latest user message and produces
         an ordered list of sub-tasks.  Runs ONCE per user turn.
         """
-        # Only re-plan when there is no active plan
         if state.get("plan"):
             return {}
 
@@ -212,17 +188,10 @@ class TravelAgent:
             "",
         )
 
-        # Pull long-term preferences to inform the plan
         preferences = self._get_preferences()
 
         planner_prompt = ChatPromptTemplate.from_messages([
-            ("system",
-             "You are a travel planning assistant. "
-             "Break the user's request into a numbered list of concrete sub-tasks. "
-             "Each sub-task should be a single, actionable step (e.g. 'Get weather for Tokyo', "
-             "'Find top attractions in Tokyo', 'Search for budget hotels in Tokyo'). "
-             "Output ONLY the numbered list, nothing else.\n\n"
-             "Known user preferences:\n{preferences}"),
+            ("system", PLANNER_PROMPT),
             ("human", "{request}"),
         ])
 
@@ -230,7 +199,6 @@ class TravelAgent:
             planner_prompt.format_messages(preferences=preferences, request=last_human)
         )
 
-        # Parse "1. ...\n2. ...\n3. ..." into a list
         lines = [
             line.split(".", 1)[-1].strip()
             for line in response.content.strip().splitlines()
@@ -259,31 +227,16 @@ class TravelAgent:
         current = plan[idx]
         prior   = "\n".join(f"- {r}" for r in state["results"]) or "None yet."
 
-        # City was extracted once by the planner — no extra LLM call needed
         city = state.get("city", "")
 
         log(f"EXECUTOR | Step {idx+1}/{len(plan)}: '{current}'")
 
-        # Multi-hop RAG: retrieve background context from KB
-        # Returns empty string if nothing found — executor degrades gracefully
         kb_context = self.rag.multi_hop_retrieve(current, city=city)
 
         if kb_context:
-            kb_section = (
-                f"Background context from travel knowledge base "
-                f"(Wikipedia, Wikivoyage):\n\n"
-                f"{kb_context}\n\n"
-                f"Instructions for tool use:\n"
-                f"- The background context above covers general destination knowledge.\n"
-                f"- Only call web_search for specific, time-sensitive details NOT "
-                f"covered above — current opening hours, live prices, recent events.\n"
-                f"- Use get_weather, get_attractions, search_hotels as appropriate.\n\n"
-            )
+            kb_section = EXECUTOR_KB_PROMPT.format(kb_context=kb_context)
         else:
-            kb_section = (
-                f"No background context found in knowledge base for this sub-task.\n"
-                f"Use your tools and knowledge to complete it.\n\n"
-            )
+            kb_section = EXECUTOR_NO_KB_PROMPT
 
         task_message = HumanMessage(content=(
             f"Sub-task {idx+1}/{len(plan)}: {current}\n\n"
@@ -328,17 +281,14 @@ class TravelAgent:
 
         synthesis_prompt = [
             SystemMessage(content=SYSTEM_PROMPT),
-            HumanMessage(content=(
-                f"Original request: {last_human}\n\n"
-                f"Gathered information:\n{results_text}\n\n"
-                "Now write a complete, well-structured 2-day travel itinerary. "
-                "Include timings, practical tips, and any budget notes."
+            HumanMessage(content=SYNTHESISER_PROMPT.format(
+                last_human=last_human,
+                results_text=results_text,
             )),
         ]
 
         response = self.llm.invoke(synthesis_prompt)
 
-        # Clear the plan so the next user message triggers fresh planning
         return {
             "messages": [response],
             "plan": [],
@@ -346,9 +296,6 @@ class TravelAgent:
             "results": [],
         }
 
-    # ------------------------------------------------------------------ #
-    #  Routing                                                             #
-    # ------------------------------------------------------------------ #
 
     def _route_executor(self, state: AgentState) -> Literal["tools", "advance"]:
         """After the executor, call tools if requested, else advance."""
@@ -363,9 +310,6 @@ class TravelAgent:
             return "executor"
         return "synthesiser"
 
-    # ------------------------------------------------------------------ #
-    #  Graph assembly                                                      #
-    # ------------------------------------------------------------------ #
 
     def _build_graph(self):
         workflow = StateGraph(AgentState)
@@ -380,24 +324,19 @@ class TravelAgent:
         
         workflow.add_node("advance", _noop)
 
-        # Entry: always plan first
         workflow.add_edge(START, "planner")
         workflow.add_edge("planner", "executor")
 
-        # Executor → tools or advance
         workflow.add_conditional_edges(
             "executor",
             self._route_executor,
             {"tools": "tools", "advance": "advance"},
         )
 
-        # After tools, re-enter executor for the same sub-task
-        # (ReAct loop: executor → tools → executor until no more tool calls)
         workflow.add_edge("tools", "advance")
 
-        # "advance" is a virtual label — wire it to the routing function
         workflow.add_conditional_edges(
-            "advance",   # this label is never a real node; use a pass-through
+            "advance",
             self._route_advance,
             {"executor": "executor", "synthesiser": "synthesiser"},
         )
@@ -406,16 +345,11 @@ class TravelAgent:
 
         return workflow.compile(checkpointer=self.checkpointer)
 
-    # ------------------------------------------------------------------ #
-    #  Public API                                                          #
-    # ------------------------------------------------------------------ #
 
     def chat(self, user_input: str) -> str:
         """Send a message and get back the agent's itinerary."""
         config = {"configurable": {"thread_id": self.user_id}}
 
-        # ✅ Only inject SystemMessage on the very first turn.
-        #    On subsequent turns the checkpointer already holds it.
         state = self.checkpointer.get(config)
         is_first_turn = state is None or not state.get("channel_values", {}).get("messages")
 
@@ -438,7 +372,6 @@ class TravelAgent:
         print(f"   User ID          : {self.user_id}")
 
 
-# ==================== MAIN ====================
 
 def main():
     print("=" * 60)

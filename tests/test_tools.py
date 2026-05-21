@@ -4,7 +4,6 @@ Tests for individual tools
 import sys
 from pathlib import Path
 
-# Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.tools import WeatherTool, WebSearchTool, AttractionsTool
@@ -54,28 +53,6 @@ def test_search_tool():
     print("\n✅ Web search tool tests passed!")
 
 
-def test_hotel_tool():
-    """Test hotel tool"""
-    print("\n\nTesting Hotel Tool...")
-    print("="*50)
-    
-    tool = HotelTool()
-    
-    # Test Tokyo (in database)
-    print("\n1. Testing Tokyo (in database):")
-    result = tool.run("Tokyo")
-    print(result)
-    assert "Hotel" in result or "hotel" in result
-    
-    # Test unknown city
-    print("\n2. Testing unknown city:")
-    result = tool.run("Unknown City")
-    print(result)
-    assert len(result) > 0
-    
-    print("\n✅ Hotel tool tests passed!")
-
-
 def test_attractions_tool():
     """Test attractions tool"""
     print("\n\nTesting Attractions Tool...")
@@ -107,7 +84,6 @@ def main():
     try:
         test_weather_tool()
         test_search_tool()
-        # test_hotel_tool()
         test_attractions_tool()
         
         print("\n" + "="*60)
